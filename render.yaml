@@ -1,0 +1,17 @@
+# render.yaml — Deploy your Spring Boot app on Render.com
+services:
+  - type: web
+    name: incident-response-platform
+    env: java
+    region: oregon
+    plan: free
+    branch: main
+    buildCommand: ./mvnw spring-boot:build-image -DskipTests
+    startCommand: java -jar /app/target/incidentResponse-0.0.1-SNAPSHOT.jar
+    autoDeploy: true
+    healthCheckPath: /actuator/health
+
+    envVars:
+      SPRING_DATASOURCE_URL: ${POSTGRESQL_URL}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRESQL_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRESQL_PASSWORD}

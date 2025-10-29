@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Incident Response Framework</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f5f7fa; margin: 0; padding: 20px; }
+        .container { max-width: 1000px; margin: auto; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        h1, h2, h3 { color: #1a73e8; }
+        input, select, button { padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid #ddd; width: 100%; font-size: 16px; }
+        button { background: #1a73e8; color: white; font-weight: bold; cursor: pointer; }
+        button:hover { background: #1557b0; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th { background: #1a73e8; color: white; padding: 12px; }
+        td { padding: 10px; border-bottom: 1px solid #eee; }
+        .metrics { font-size: 1.3em; font-weight: bold; color: #1a73e8; text-align: center; }
+        .hidden { display: none; }
+        .status { padding: 4px 8px; border-radius: 4px; color: white; font-size: 0.8em; }
+        .REPORTED { background: #ffc107; }
+        .IN_PROGRESS { background: #17a2b8; }
+        .RESOLVED { background: #28a745; }
+        .role { font-weight: bold; color: #d93025; }
+        .success { color: green; font-weight: bold; margin-top: 10px; }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <!-- LOGIN -->
+    <div id="login" class="card">
+        <h2>Login to Incident Response System</h2>
+        <input type="text" id="username" placeholder="Username" />
+        <input type="password" id="password" placeholder="Password" />
+        <button onclick="login()">Login</button>
+    </div>
+
+    <!-- MAIN APP -->
+    <div id="app" class="hidden">
+        <h1>Cybercrime Incident Response Framework</h1>
+        <p id="role" class="role">Role: Loading...</p>
+
+        <!-- CREATE INCIDENT (REPORTER & ANALYST) -->
+        <div id="create-form" class="card">
+            <h3>Report New Incident</h3>
+            <input id="desc" placeholder="Description" />
+            <select id="type">
+                <option>PHISHING</option>
+                <option>RANSOMWARE</option>
+                <option>DATA_BREACH</option>
+                <option>HACKING</option>
+            </select>
+            <input id="ip" placeholder="Suspect IP" />
+            <button onclick="create()">Report Incident</button>
+            <div id="report-success" class="success hidden">Incident reported successfully!</div>
+        </div>
+
+        <!-- METRICS (MANAGER ONLY) -->
+        <div id="metrics-card" class="card hidden">
+            <h3>Response Metrics</h3>
+            <div id="metrics" class="metrics">Loading...</div>
+        </div>
+
+        <!-- INCIDENTS TABLE (ANALYST & MANAGER) -->
+        <div id="incidents-card" class="card hidden">
+            <h3>Active Incidents</h3>
+            <div id="list">Loading...</div>
+        </div>
+
+        <button onclick="logout()" style="background:#dc3545; width: auto; display: inline-block;">Logout</button>
+    </div>
+</div>
+
+<script>
+    const API = '/api';
+    let token = '';
+    let currentRole = '';
+
+    function login() {
+        const user = document.getElementById('username').value.trim();
+        const pass = document.getElementById('password').value;
+
+        if (!user || !pass) {
+            alert('Please enter username and password');
+            return;
+        }
+
+        fetch(`${API}/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: user, password: pass })
+        })
+            .then(r => {
+                if (!r.ok) throw new Error('Login failed');
+                return r.text();
+            })
+            .then(t => {
+                token = t;
+                document.getElementById('login').classList.add('hidden');
+                document.getElementById('app').classList.remove('hidden');
+                loadRole();
+                load();
+                setInterval(load, 3000);
+            })
+            .catch(() => alert('Invalid credentials'));
+    }
+
+    function loadRole() {
+        fetch(`${API}/user/role`, { headers: { 'Authorization': 'Bearer ' + token } })
+            .then(r => r.text())
+            .then(role => {
+                currentRole = role;
+                document.getElementById('role').innerText = `Role: ${role}`;
+                updateUIForRole(role);
+            })
+            .catch(() => {
+                currentRole = 'REPORTER';
+                document.getElementById('role').innerText = 'Role: REPORTER (fallback)';
+                updateUIForRole('REPORTER');
+            });
+    }
+
+    function updateUIForRole(role) {
+        const createForm = document.getElementById('create-form');
+        const metricsCard = document.getElementById('metrics-card');
+        const incidentsCard = document.getElementById('incidents-card');
+
+        // Reset
+        createForm.style.display = 'none';
+        metricsCard.classList.add('hidden');
+        incidentsCard.classList.add('hidden');
+
+        if (role === 'REPORTER') {
+            createForm.style.display = 'block';
+        } else if (role === 'ANALYST') {
+            createForm.style.display = 'block';
+            incidentsCard.classList.remove('hidden');
+        } else if (role === 'MANAGER') {
+            incidentsCard.classList.remove('hidden');
+            metricsCard.classList.remove('hidden');
+        }
+    }
+
+    function create() {
+        const body = {
+            description: document.getElementById('desc').value,
+            type: document.getElementById('type').value,
+            suspectIp: document.getElementById('ip').value
+        };
+
+        fetch(`${API}/incidents`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+            body: JSON.stringify(body)
+        })
+            .then(r => {
+                if (!r.ok) throw new Error();
+                if (currentRole === 'REPORTER') {
+                    const success = document.getElementById('report-success');
+                    success.classList.remove('hidden');
+                    setTimeout(() => success.classList.add('hidden'), 3000);
+                    document.getElementById('desc').value = '';
+                    document.getElementById('ip').value = '';
+                } else {
+                    load();
+                }
+            })
+            .catch(() => alert('Failed to report incident'));
+    }
+
+    function updateStatus(id, status) {
+        fetch(`${API}/incidents/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+            body: JSON.stringify({ status })
+        })
+            .then(() => load())
+            .catch(() => alert('Failed to update status'));
+    }
+
+    function load() {
+        if (currentRole === 'ANALYST' || currentRole === 'MANAGER') {
+            fetch(`${API}/incidents`, { headers: { 'Authorization': 'Bearer ' + token } })
+                .then(r => r.json())
+                .then(data => {
+                    const isAnalyst = currentRole === 'ANALYST';
+                    document.getElementById('list').innerHTML = `
+              <table>
+                <tr>
+                  <th>ID</th>
+                  <th>Type</th>
+                  <th>Status</th>
+                  <th>Priority</th>
+                  <th>IP</th>
+                  ${isAnalyst ? '<th>Action</th>' : ''}
+                </tr>
+                ${data.map(i => `
+                  <tr>
+                    <td>${i.id}</td>
+                    <td>${i.type}</td>
+                    <td><span class="status ${i.status}">${i.status}</span></td>
+                    <td>${i.priority}</td>
+                    <td>${i.suspectIp || '—'}</td>
+                    ${isAnalyst ? `
+                      <td>
+                        ${i.status === 'REPORTED' ? `<button onclick="updateStatus(${i.id}, 'IN_PROGRESS')">Acknowledge</button>` : ''}
+                        ${i.status === 'IN_PROGRESS' ? `<button onclick="updateStatus(${i.id}, 'RESOLVED')">Resolve</button>` : ''}
+                      </td>
+                    ` : ''}
+                  </tr>
+                `).join('')}
+              </table>`;
+                })
+                .catch(() => {
+                    document.getElementById('list').innerHTML = '<p>No incidents found.</p>';
+                });
+        }
+
+        if (currentRole === 'MANAGER') {
+            fetch(`${API}/metrics`, { headers: { 'Authorization': 'Bearer ' + token } })
+                .then(r => r.json())
+                .then(m => {
+                    document.getElementById('metrics').innerHTML =
+                        `MTTD: ${m.MTTD?.toFixed(2) || '0.00'}s | MTTA: ${m.MTTA?.toFixed(2) || '0.00'}s | MTTR: ${m.MTTR?.toFixed(2) || '0.00'}s`;
+                })
+                .catch(() => {
+                    document.getElementById('metrics').innerHTML = 'Metrics unavailable';
+                });
+        }
+    }
+
+    function logout() {
+        token = '';
+        currentRole = '';
+        document.getElementById('app').classList.add('hidden');
+        document.getElementById('login').classList.remove('hidden');
+        document.getElementById('username').value = '';
+        document.getElementById('password').value = '';
+    }
+</script>
+</body>
+</html>
