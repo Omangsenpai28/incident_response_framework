@@ -1,0 +1,12 @@
+# Maven build
+target/
+*.jar
+*.war
+
+# IDE
+.idea/
+*.iml
+
+# Logs
+logs/
+*.log
